@@ -3,6 +3,7 @@
   daily.py lock SKILL | unlock SKILL        one run at a time, across all three skills
   daily.py prs                              snapshot of open PRs, review threads, findings, issues
   daily.py alerts                           open Dependabot alerts, grouped by the upgrade that fixes them
+  daily.py own REPO NUMBER                  register a PR this run opened, at its current commit
   daily.py merge REPO NUMBER [--real]       the only way a skill may merge; dry run unless --real
   daily.py dismiss REPO ALERT REASON COMMENT [--real]
   daily.py log SKILL MODE SUMMARY           one line in runs.jsonl
@@ -30,7 +31,7 @@ SEVERITY = ["critical", "high", "medium", "low"]
 DISMISS = {"fix_started", "inaccurate", "no_bandwidth", "not_used", "tolerable_risk"}
 DEFAULTS = {
     "owner": "", "skip_repos": [], "hold": [], "approved": [],
-    "auto_merge_safe_bumps": False, "deploys_on_merge": [],
+    "auto_merge_safe_bumps": False, "auto_merge_own_fixes": False, "deploys_on_merge": [],
     "max_merges_per_day": 3, "max_deploying_merges_per_day": 1,
     "max_prs_per_run": 5, "max_alert_groups_per_run": 3, "min_package_age_days": 7,
 }
@@ -170,6 +171,18 @@ def bump_kind(messages):
     return bool(kinds) and len(kinds) == listed and not zero and set(kinds) <= {"patch", "minor"}
 
 
+def cmd_own(cfg, a):
+    """Only for a PR on a daily/ branch of the repository itself, whose commits are all the owner's."""
+    full = f"repos/{cfg['owner']}/{a.repo}/pulls/{a.number}"
+    pr = json.loads(gh("api", full))
+    if pr["state"] != "open" or not pr["head"]["ref"].startswith("daily/") or (pr["head"]["repo"] or {}).get("full_name") != f"{cfg['owner']}/{a.repo}":
+        sys.exit("Not registered: only an open PR on a daily/ branch of the repository itself can be a run's own fix.")
+    if any((c["author"] or {}).get("login") != cfg["owner"] for c in api(full + "/commits?per_page=100")):
+        sys.exit("Not registered: it has commits by someone else.")
+    write_log("own", "real", f"{a.repo}#{a.number}@{pr['head']['sha']}")
+    print(f"registered {a.repo}#{a.number} at {pr['head']['sha'][:9]}")
+
+
 def facts(cfg, repo, number):
     owner = cfg["owner"]
     q = f"query($o:String!,$n:String!,$k:Int!){{repository(owner:$o,name:$n){{pullRequest(number:$k){{state {PR_FIELDS}}}}}}}"
@@ -178,19 +191,22 @@ def facts(cfg, repo, number):
         sys.exit(f"{repo} {number} is {pr['state']}, nothing to do.")
     commits = api(f"repos/{owner}/{repo}/pulls/{number}/commits?per_page=100")
     by_bot = all((c["author"] or {}).get("login") == "dependabot[bot]" and c["commit"]["verification"]["verified"] for c in commits)
-    today = dt.date.today().isoformat()
-    done = [r for r in read_log() if r["skill"] == "merge" and r["date"] == today and r["mode"] == "real"]
+    today, log = dt.date.today().isoformat(), read_log()
+    done = [r for r in log if r["skill"] == "merge" and r["date"] == today and r["mode"] == "real"]
     limit = len(done) < cfg["max_merges_per_day"]
     if repo in cfg["deploys_on_merge"]:
         limit = limit and sum(r.get("deploys", False) for r in done) < cfg["max_deploying_merges_per_day"]
     key = f"{repo}#{number}"
+    deploys = repo in cfg["deploys_on_merge"]
     return pr, Facts(
         checks_green=checks(pr)[0], draft=pr["isDraft"],
         clean=pr["mergeable"] == "MERGEABLE" and pr["mergeStateStatus"] == "CLEAN",
         held=repo in cfg["hold"] or key in cfg["hold"], under_limit=limit,
         owner_approved=f"{key}@{pr['headRefOid']}" in cfg["approved"],
-        auto_enabled=cfg["auto_merge_safe_bumps"] and repo not in cfg["deploys_on_merge"],
-        safe_bump=by_bot and bump_kind([c["commit"]["message"] for c in commits]))
+        auto_bumps=cfg["auto_merge_safe_bumps"] and not deploys,
+        safe_bump=by_bot and bump_kind([c["commit"]["message"] for c in commits]),
+        auto_own=cfg["auto_merge_own_fixes"] and not deploys,
+        own_fix=any(r["skill"] == "own" and r["summary"] == f"{key}@{pr['headRefOid']}" for r in log))
 
 
 def cmd_merge(cfg, a):
@@ -356,14 +372,14 @@ def main():
     s = p.add_subparsers(dest="cmd", required=True)
     for name, fn, args in [
         ("lock", cmd_lock, ["skill"]), ("unlock", cmd_unlock, ["skill"]), ("prs", cmd_prs, []), ("alerts", cmd_alerts, []),
-        ("merge", cmd_merge, ["repo", "number"]), ("dismiss", cmd_dismiss, ["repo", "alert", "reason", "comment"]),
+        ("own", cmd_own, ["repo", "number"]), ("merge", cmd_merge, ["repo", "number"]), ("dismiss", cmd_dismiss, ["repo", "alert", "reason", "comment"]),
         ("log", cmd_log, ["skill", "mode", "summary"])]:
         q = s.add_parser(name)
         for x in args:
             q.add_argument(x, type=int if x in ("number", "alert") else str)
         if name in ("merge", "dismiss"):
             q.add_argument("--real", action="store_true")
-        q.set_defaults(fn=fn, needs_config=name in ("prs", "alerts", "merge", "dismiss"))
+        q.set_defaults(fn=fn, needs_config=name in ("prs", "alerts", "own", "merge", "dismiss"))
     a = p.parse_args()
     a.fn(config() if a.needs_config else None, a)
 

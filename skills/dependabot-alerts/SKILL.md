@@ -27,9 +27,10 @@ Skip a group that is on `hold`, already has an open PR, or was recorded as block
 5. A major upgrade needs its changelog read and the affected calls checked in the code.
 
 ## 3. Make the change
-- One PR per repository and package group, from a temporary clone, on a branch `deps/PACKAGE-VERSION`. Change only the manifest and lock file, plus code the upgrade needs. Remove the clone afterwards. Repositories marked no-clone in `notes.md` are changed through GitHub only.
+- One PR per repository and package group, from a temporary clone, on a branch `daily/deps-PACKAGE-VERSION`. Change only the manifest and lock file, plus code the upgrade needs. Remove the clone afterwards. Repositories marked no-clone in `notes.md` are changed through GitHub only.
 - The PR body lists the alert numbers, what brings the package in, the version's publish date and what was tested. In a public repository, do not describe how to exploit the owner's deployment.
 - If checks fail, fix the cause or leave the PR open with the finding. Never weaken a check.
+- When the upgrade is patch or minor and you have reviewed the diff, run `python KIT/scripts/daily.py own REPO NUMBER` to register it as your own fix. Leave majors for the owner.
 - Merge only with `python KIT/scripts/daily.py merge REPO NUMBER --real`. If it prints WAIT, report the reason. Never merge any other way.
 - **Dismiss** only when the alert does not apply, and you can show it (for example, the vulnerable function is never called, with the search that proves it): `daily.py dismiss REPO ALERT REASON "evidence" --real`. In an unattended run, only propose dismissals. "It is only a dev dependency" is not enough on its own, and neither is wanting the count to be zero.
 

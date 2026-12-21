@@ -23,7 +23,7 @@ jobs:
           git fetch -q --depth 1 --filter=blob:none origin "$RATTLE_SHA"
           git checkout -q FETCH_HEAD
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: antt-bin
           key: antt-${{ env.RATTLE_SHA }}
@@ -32,6 +32,12 @@ jobs:
         run: |
           (cd rattle/antt && cargo build --release -p antt)
           mkdir -p antt-bin && cp rattle/antt/target/release/antt antt-bin/
+      - name: Keep the build, even if a proof fails later
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: antt-bin
+          key: antt-${{ env.RATTLE_SHA }}
       - run: python3 formal/table.py
       - name: Check the proofs
         run: |

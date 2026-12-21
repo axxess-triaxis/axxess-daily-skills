@@ -10,7 +10,7 @@ Three [Claude](https://claude.com/claude-code) skills that look after a set of G
 
 ## Safeguards
 
-- **One way to merge.** `scripts/daily.py merge` re-reads the PR and asks the pure function in [`scripts/policy.py`](scripts/policy.py). Failing, pending or missing checks, drafts, conflicts, holds and the daily limit always block. Beyond that, a merge needs the owner's approval of that exact commit or, if switched on, a Dependabot patch or minor update.
+- **One way to merge.** `scripts/daily.py merge` re-reads the PR and asks the pure function in [`scripts/policy.py`](scripts/policy.py). Failing, pending or missing checks, drafts, conflicts, holds and the daily limit always block. Beyond that, a merge needs the owner's approval of that exact commit or, if switched on, that it is a Dependabot patch or minor update, or a fix that a run opened itself and registered at that exact commit. Repositories in `deploys_on_merge` never merge without the owner.
 - **Limits** on PRs, alert groups and merges per run or day, and one lock, so runs never overlap.
 - **Dry run.** `merge` and `dismiss` change nothing without `--real`. Add `dry-run` when calling a skill.
 - **"Not read" is never "clean".** A failed lookup is reported as unknown.
@@ -44,6 +44,7 @@ Use the Claude desktop app's scheduled tasks, one per skill, at different times.
 | Leave a repository out completely | Add it to `skip_repos` |
 | Approve one PR | Add `"repo#12@FULL_COMMIT_SHA"` to `approved`; a new commit needs a new approval |
 | Merge safe Dependabot updates without asking | Set `auto_merge_safe_bumps` to `true` |
+| Merge the runs' own fixes without asking | Set `auto_merge_own_fixes` to `true`; `false` takes it back |
 | Let portfolio updates be prepared | Set `career.portfolio_hold` to `false` |
 | Watch another folder for CVs or certificates | Add it to `career.watch` |
 | Follow another employer | Add a line to `scripts/feeds.txt` |
@@ -51,9 +52,9 @@ Use the Claude desktop app's scheduled tasks, one per skill, at different times.
 
 ## Experiment: proving the merge rule
 
-[`formal/`](formal/src/Lib.antt) states the merge rule in AnTT, the proof checker inside Anthropic's [Rattle](https://github.com/anthropics/rattle), with two theorems about what can merge. A generated table also checks that the AnTT version and `policy.py` agree on all 256 inputs. The [`formal`](.github/workflows/formal.yml) workflow runs it on GitHub.
+[`formal/`](formal/src/Rule.antt) states the merge rule in AnTT, the proof checker inside Anthropic's [Rattle](https://github.com/anthropics/rattle), with two theorems about what can merge. A generated table also checks that the AnTT version and `policy.py` agree on all 1024 inputs. The [`formal`](.github/workflows/formal.yml) workflow runs it on GitHub.
 
-Rattle is a research preview that says it is not for production use, so no daily run depends on this. The ordinary tests already try all 256 inputs. The proof covers the rule only, not the code that gathers facts from GitHub.
+Rattle is a research preview that says it is not for production use, so no daily run depends on this. The ordinary tests already try all 1024 inputs. The proof covers the rule only, not the code that gathers facts from GitHub.
 
 ## Tests
 

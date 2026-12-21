@@ -1,0 +1,36 @@
+-- The merge rule of scripts/policy.py, stated in AnTT, with proofs about it.
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.Logic use ◌⊎◌
+from std.Path use refl, ◌≡◌
+
+record Facts : Type 0 where
+  checks_green : Bool
+  draft : Bool
+  clean : Bool
+  held : Bool
+  under_limit : Bool
+  owner_approved : Bool
+  auto_bumps : Bool
+  safe_bump : Bool
+  auto_own : Bool
+  own_fix : Bool
+
+unfoldable pub flip : Bool → Bool
+flip b = cond b false true
+
+unfoldable pub may_merge : (c d m h u o a s b w : Bool) → Bool
+may_merge c d m h u o a s b w = (c && (flip d && (m && (flip h && u)))) && (o || ((a && s) || (b && w)))
+
+-- Whatever merges has green checks, is no draft, is clean, is not held, and is inside the limit.
+safe : (f : Facts)
+    → may_merge f.checks_green f.draft f.clean f.held f.under_limit f.owner_approved f.auto_bumps f.safe_bump f.auto_own f.own_fix ≡ true
+    → (f.checks_green ≡ true) × (f.draft ≡ false) × (f.clean ≡ true) × (f.held ≡ false) × (f.under_limit ≡ true)
+unfolding may_merge flip
+safe f = grind_qf
+
+-- Whatever merges was approved by the owner, or is a safe bump or a run's own fix, with that kind switched on.
+allowed : (f : Facts)
+    → may_merge f.checks_green f.draft f.clean f.held f.under_limit f.owner_approved f.auto_bumps f.safe_bump f.auto_own f.own_fix ≡ true
+    → (f.owner_approved ≡ true) ⊎ (((f.auto_bumps ≡ true) × (f.safe_bump ≡ true)) ⊎ ((f.auto_own ≡ true) × (f.own_fix ≡ true)))
+unfolding may_merge flip
+allowed f = grind_qf

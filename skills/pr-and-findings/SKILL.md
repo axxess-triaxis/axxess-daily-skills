@@ -20,7 +20,9 @@ description: Work through open pull requests, review-bot comments (CodeRabbit, G
 4. CodeQL and SonarCloud findings on the default branch, highest severity first, one repository per PR.
 5. Open issues that a small change settles.
 
-Skip drafts, and everything on `hold`: another session or the owner is working there. Do not push to, comment on, close or merge it.
+Skip everything on `hold`: do not push to, comment on, close or merge it.
+
+**Drafts:** you may push a fix to a draft for a failing check, a real finding or a conflict. Never merge, close, or mark a draft ready. Another session may be working on it, so leave it alone if it had a push in the last 24 hours, fetch right before pushing, and stop if the push is rejected.
 
 ## 3. Work on each item
 - Read the actual code first and decide whether the finding is **real**, **false** or **already fixed**.
@@ -28,10 +30,12 @@ Skip drafts, and everything on `hold`: another session or the owner is working t
 - False or already fixed: reply once in the thread with the evidence, then resolve it. Leave CodeQL and SonarCloud dismissals to the owner, with your evidence in the report.
 - Push fixes for a PR to its own branch only if the owner's account or Dependabot opened it. For Dependabot conflicts, comment `@dependabot rebase` instead of pushing.
 - Resolve conflicts by merging the base branch into the PR branch, keeping the intent of both sides. If that intent is unclear, stop and report. Never force-push.
+- A fix outside an existing PR goes on a new branch named `daily/SHORT-NAME`, one topic per PR.
 - Work in a temporary clone (`git clone --depth 50`) and remove it afterwards. Do not touch the owner's checkouts. Repositories listed under `career.portfolio_repo` or marked no-clone in the config notes (`~/.axxess-daily/notes.md`) are edited through the GitHub API only.
 - Let GitHub Actions run the full checks; run locally only what is light.
 
 ## 4. Merge and close
+- After opening a PR yourself, review its full diff once more as a stranger would: does it fix the cause, does the test fail without it, is anything unrelated in it? Only then run `python KIT/scripts/daily.py own REPO NUMBER`. This registers the PR at that commit as your own fix, which may allow it to merge without the owner. Register again after any later push. Never register a PR that touches authentication, payments, permissions, secrets, database migrations, CI workflows or deployment settings: those wait for the owner.
 - Merge only with `python KIT/scripts/daily.py merge REPO NUMBER --real` (leave out `--real` in a dry run). It re-reads the PR and applies the rule in `KIT/scripts/policy.py`. If it prints WAIT, report the reason. Never call `gh pr merge` or the merge API yourself, and never use admin rights.
 - Close a PR only when its change is already on the default branch, or a newer PR replaces it. Say which one in a comment.
 - Close an issue only when a merged change settles it. Link that change.

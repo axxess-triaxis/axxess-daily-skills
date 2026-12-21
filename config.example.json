@@ -4,6 +4,7 @@
   "hold": ["repo-another-session-owns", "some-repo#12"],
   "approved": [],
   "auto_merge_safe_bumps": false,
+  "auto_merge_own_fixes": false,
   "deploys_on_merge": ["repo-whose-main-branch-deploys"],
   "max_merges_per_day": 3,
   "max_deploying_merges_per_day": 1,

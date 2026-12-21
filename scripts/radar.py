@@ -14,6 +14,7 @@ import html
 import json
 import re
 import sys
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from daily import HOME, config  # noqa: E402
 
 OUT = HOME / "career"
+SCAN_SECONDS = 75  # for the whole scan; a feed still arriving then is reported as not read
 ROLES = [
     ("FDE", r"forward[- ]deployed|deployment (engineer|strategist)|applied ai engineer"),
     ("Architect", r"solutions? architect|ai architect"),
@@ -80,14 +82,26 @@ def parse(kind, company, data):
     return len(jobs), rows
 
 
-def fetch(line):
+def download(url, until):
+    """Body of one feed. The time limit covers the whole download: a slow trickle never trips a socket timeout."""
+    left = until - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("out of time")
+    with urlopen(Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "career-radar"}), timeout=min(left, 20)) as r:  # noqa: S310
+        parts = []
+        while chunk := r.read1(65536):
+            parts.append(chunk)
+            if time.monotonic() > until:
+                raise TimeoutError("out of time")
+        raw = b"".join(parts)
+        return gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw
+
+
+def fetch(line, until):
     name, url = line.split()
     kind, company = name.split("_", 1)
     try:
-        with urlopen(Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "career-radar"}), timeout=45) as r:  # noqa: S310
-            raw = r.read()
-            raw = gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw
-        return company, *parse(kind, company, json.loads(raw)), None
+        return company, *parse(kind, company, json.loads(download(url, until))), None
     except Exception as e:  # noqa: BLE001
         return company, 0, [], str(e)[:80]
 
@@ -97,10 +111,21 @@ def shares(rows):
     return {k: round(100 * c[k] / len(rows)) if rows else 0 for k in SKILLS}
 
 
+def changes(rows, read, old):
+    """Change in share per skill, only over employers read in both scans, so a missed feed is not a trend."""
+    both = set(read) & set(old.get("read", []))
+    now, then = [r for r in rows if r["company"] in both], [r for r in old["jobs"] if r["company"] in both]
+    if not now or not then:
+        return None
+    a, b = shares(now), shares(then)
+    return {k: a[k] - b[k] for k in SKILLS}
+
+
 def cmd_scan(cfg, _):
     lines = [x for x in (Path(__file__).parent / "feeds.txt").read_text(encoding="utf8").splitlines() if x.strip()]
+    until = time.monotonic() + SCAN_SECONDS
     with ThreadPoolExecutor(12) as pool:
-        got = list(pool.map(fetch, lines))
+        got = list(pool.map(lambda x: fetch(x, until), lines))
     rows, seen = [], set()
     for _, _, found, _ in got:
         for r in found:
@@ -113,7 +138,9 @@ def cmd_scan(cfg, _):
     failed = {c: e for c, _, _, e in got if e}
     cols = {"All": rows, **{r: [x for x in rows if x["role"] == r] for r, _ in ROLES}, "India": [x for x in rows if x["india"]]}
     table = {k: shares(v) for k, v in cols.items()}
-    result = {"date": str(dt.date.today()), "feeds": len(lines), "failed": failed, "posts_read": sum(n for _, n, _, _ in got),
+    read = sorted(c for c, _, _, e in got if not e)
+    moved = changes(rows, read, old) if old else None
+    result = {"date": str(dt.date.today()), "read": read, "feeds": len(lines), "failed": failed, "posts_read": sum(n for _, n, _, _ in got),
               "sizes": {k: len(v) for k, v in cols.items()}, "shares": table, "jobs": rows}
     path = OUT / f"scan-{dt.date.today()}.json"
     path.write_text(json.dumps(result), encoding="utf8")
@@ -125,7 +152,7 @@ def cmd_scan(cfg, _):
         print("WARNING: more than a quarter of the feeds failed; do not report changes from this scan.")
     print("skill | " + " | ".join(cols) + " | change | you")
     for k in sorted(SKILLS, key=lambda s: -table["All"][s]):
-        change = f"{table['All'][k] - old['shares']['All'].get(k, 0):+d}" if old else "first scan"
+        change = f"{moved[k]:+d}" if moved else "no comparison"
         print(f"{k} | " + " | ".join(str(table[c][k]) for c in cols) + f" | {change} | {evidence.get(k, {}).get('level', 'NOT ASSESSED')}")
     gaps = [k for k in SKILLS if evidence.get(k, {}).get("level") in ("gap", "partial")]
     print("gaps by demand:", ", ".join(f"{k} {table['All'][k]}% ({evidence[k]['level']})" for k in sorted(gaps, key=lambda s: -table["All"][s])))

@@ -89,11 +89,22 @@ class Radar(unittest.TestCase):
         self.assertEqual((n, len(rows), rows[0]["skills"], rows[0]["india"]), (2, 1, ["Python", "Kubernetes"], True))
 
 
+    def test_a_missed_feed_is_not_a_trend(self):
+        job = lambda c, *s: {"company": c, "skills": list(s)}  # noqa: E731
+        old = {"read": ["a", "b"], "jobs": [job("a", "Python"), job("b", "Azure")]}
+        self.assertEqual(radar.changes([job("a", "Python")], ["a"], old)["Python"], 0)
+        self.assertIsNone(radar.changes([job("c", "Python")], ["c"], old))
+
+    def test_time_limit(self):
+        with self.assertRaises(TimeoutError):
+            radar.download("https://example.invalid", 0)
+
+
 class Public(unittest.TestCase):
     def test_example_config_is_accepted(self):
         example = json.loads((Path(__file__).resolve().parents[1] / "config.example.json").read_text(encoding="utf8"))
         self.assertFalse(set(example) - set(daily.DEFAULTS) - {"career"})
-        self.assertFalse(example["auto_merge_safe_bumps"])
+        self.assertFalse(example["auto_merge_safe_bumps"] or example["auto_merge_own_fixes"])
 
 
 if __name__ == "__main__":
