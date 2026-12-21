@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 
 class Facts(NamedTuple):
-    checks_green: bool    # every check finished well, and at least one really succeeded
+    checks_green: bool    # every check finished well, one really succeeded, and none can still be missing
     draft: bool
     clean: bool           # GitHub reports no conflict, and no block from branch protection
     held: bool            # the repository or the pull request is on the owner's hold list
@@ -33,7 +33,7 @@ def reasons(f: Facts) -> list[str]:
     """Why a pull request may not be merged; empty exactly when it may."""
     out = []
     if not f.checks_green:
-        out.append("checks are failing, pending or missing")
+        out.append("checks are failing, pending, missing, or began under 10 minutes ago")
     if f.draft:
         out.append("draft")
     if not f.clean:

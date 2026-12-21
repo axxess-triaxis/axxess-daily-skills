@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import os
 import sys
@@ -42,6 +43,17 @@ class Checks(unittest.TestCase):
         self.assertFalse(daily.checks(pr(ok, ("COMPLETED", "CANCELLED")))[0])
         self.assertFalse(daily.checks(pr(ok, total=150))[0])
         self.assertFalse(daily.checks({"commits": {"nodes": [{"commit": {"statusCheckRollup": None}}]}})[0])
+
+
+class Settled(unittest.TestCase):
+    def test_waits_for_late_checks(self):
+        p = pr(("COMPLETED", "SUCCESS"), ("COMPLETED", "SUCCESS"))
+        nodes = p["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"]
+        at = dt.datetime(2026, 1, 1, 12, 0, tzinfo=dt.timezone.utc)
+        self.assertFalse(daily.settled(p, at))
+        nodes[0]["startedAt"], nodes[1]["startedAt"] = "2026-01-01T11:55:00Z", "2026-01-01T11:59:00Z"
+        self.assertFalse(daily.settled(p, at))
+        self.assertTrue(daily.settled(p, at + dt.timedelta(minutes=5)))
 
 
 class Locked(unittest.TestCase):

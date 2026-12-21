@@ -28,6 +28,7 @@ from policy import Facts, may_merge, reasons  # noqa: E402
 
 HOME = Path(os.environ.get("AXXESS_DAILY_HOME") or Path.home() / ".axxess-daily")
 STALE_LOCK_SECONDS = 4 * 3600
+SETTLE_SECONDS = 600  # checks register one by one, so an early "all green" may be missing the tests
 SEVERITY = ["critical", "high", "medium", "low"]
 DISMISS = {"fix_started", "inaccurate", "no_bandwidth", "not_used", "tolerable_risk"}
 DEFAULTS = {
@@ -91,7 +92,7 @@ PR_FIELDS = """number title url isDraft mergeable mergeStateStatus headRefOid he
 author{login} createdAt
 reviewThreads(first:100){totalCount nodes{isResolved isOutdated path line comments(first:1){nodes{author{login} body url}}}}
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){totalCount nodes{__typename
- ...on CheckRun{name status conclusion detailsUrl} ...on StatusContext{context state targetUrl}}}}}}}"""
+ ...on CheckRun{name status conclusion startedAt detailsUrl} ...on StatusContext{context state targetUrl}}}}}}}"""
 
 
 def checks(pr):
@@ -112,6 +113,16 @@ def checks(pr):
             bad.append(name)
     whole = ctx["totalCount"] == len(ctx["nodes"])
     return bool(good) and whole and not bad and not wait, sorted(set(bad)), sorted(set(wait))
+
+
+def settled(pr, now=None):
+    """True once the first check started long enough ago for every other check to have appeared."""
+    roll = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+    starts = [c["startedAt"] for c in (roll or {"contexts": {"nodes": []}})["contexts"]["nodes"] if c.get("startedAt")]
+    if not starts:
+        return False
+    first = dt.datetime.fromisoformat(min(starts).replace("Z", "+00:00"))
+    return ((now or dt.datetime.now(dt.timezone.utc)) - first).total_seconds() >= SETTLE_SECONDS
 
 
 def sonar_open(owner):
@@ -200,7 +211,7 @@ def facts(cfg, repo, number):
     key = f"{repo}#{number}"
     deploys = repo in cfg["deploys_on_merge"]
     return pr, Facts(
-        checks_green=checks(pr)[0], draft=pr["isDraft"],
+        checks_green=checks(pr)[0] and settled(pr), draft=pr["isDraft"],
         clean=pr["mergeable"] == "MERGEABLE" and pr["mergeStateStatus"] == "CLEAN",
         held=repo in cfg["hold"] or key in cfg["hold"], under_limit=limit,
         owner_approved=f"{key}@{pr['headRefOid']}" in cfg["approved"],

@@ -36,7 +36,7 @@ Skip everything on `hold`: do not push to, comment on, close or merge it.
 
 ## 4. Merge and close
 - After opening a PR yourself, review its full diff once more as a stranger would: does it fix the cause, does the test fail without it, is anything unrelated in it? Only then run `python KIT/scripts/daily.py own REPO NUMBER`. This registers the PR at that commit as your own fix, which may allow it to merge without the owner. Register again after any later push. Never register a PR that touches authentication, payments, permissions, secrets, database migrations, CI workflows or deployment settings: those wait for the owner.
-- Merge only with `python KIT/scripts/daily.py merge REPO NUMBER --real` (leave out `--real` in a dry run). It re-reads the PR and applies the rule in `KIT/scripts/policy.py`. If it prints WAIT, report the reason. Never call `gh pr merge` or the merge API yourself, and never use admin rights.
+- Merge only with `python KIT/scripts/daily.py merge REPO NUMBER --real` (leave out `--real` in a dry run). It re-reads the PR and applies the rule in `KIT/scripts/policy.py`. If it prints WAIT, report the reason. It always waits until 10 minutes after the first check started, so open PRs early in the run and merge at the end. Never call `gh pr merge` or the merge API yourself, and never use admin rights.
 - Close a PR only when its change is already on the default branch, or a newer PR replaces it. Say which one in a comment.
 - Close an issue only when a merged change settles it. Link that change.
 
