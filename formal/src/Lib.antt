@@ -1,0 +1,35 @@
+-- The merge rule of scripts/policy.py, stated in AnTT, with proofs about it.
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.Logic use ◌⊎◌
+from std.Path use refl, ◌≡◌
+mod Table
+
+record Facts : Type 0 where
+  checks_green : Bool
+  draft : Bool
+  clean : Bool
+  held : Bool
+  under_limit : Bool
+  owner_approved : Bool
+  auto_enabled : Bool
+  safe_bump : Bool
+
+flip : Bool → Bool
+flip b = cond b false true
+
+pub may_merge : (c d m h u o a s : Bool) → Bool
+may_merge c d m h u o a s = (c && (flip d && (m && (flip h && u)))) && (o || (a && s))
+
+-- Whatever merges has green checks, is no draft, is clean, is not held, and is inside the limit.
+safe : (f : Facts)
+    → may_merge f.checks_green f.draft f.clean f.held f.under_limit f.owner_approved f.auto_enabled f.safe_bump ≡ true
+    → (f.checks_green ≡ true) × (f.draft ≡ false) × (f.clean ≡ true) × (f.held ≡ false) × (f.under_limit ≡ true)
+unfolding may_merge, flip
+safe f = grind_qf
+
+-- Whatever merges was approved by the owner, or is a safe bump with automatic merges switched on.
+allowed : (f : Facts)
+    → may_merge f.checks_green f.draft f.clean f.held f.under_limit f.owner_approved f.auto_enabled f.safe_bump ≡ true
+    → (f.owner_approved ≡ true) ⊎ ((f.auto_enabled ≡ true) × (f.safe_bump ≡ true))
+unfolding may_merge, flip
+allowed f = grind_qf

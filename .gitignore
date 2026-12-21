@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+config.json
+runs.jsonl
+run.lock
+reports/
+snapshots/
+career/
+evidence.json
+formal/src/Table.antt
+rattle/
+antt-bin/
