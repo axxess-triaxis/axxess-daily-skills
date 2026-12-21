@@ -1,6 +1,7 @@
 """Shared helper for the daily skills. Standard library and the `gh` CLI only.
 
-  daily.py lock SKILL | unlock SKILL        one run at a time, across all three skills
+  daily.py lock SKILL [--wait MINUTES]      one run at a time, across all three skills
+  daily.py unlock SKILL
   daily.py prs                              snapshot of open PRs, review threads, findings, issues
   daily.py alerts                           open Dependabot alerts, grouped by the upgrade that fixes them
   daily.py own REPO NUMBER                  register a PR this run opened, at its current commit
@@ -343,13 +344,18 @@ def cmd_lock(_, a):
     if path.exists() and time.time() - path.stat().st_mtime > STALE_LOCK_SECONDS:
         print("removing a lock older than 4 hours:", path.read_text(encoding="utf8"))
         path.unlink()
-    try:
-        with path.open("x", encoding="utf8") as f:
-            f.write(a.skill)
-    except FileExistsError:
-        print(f"BUSY: {path.read_text(encoding='utf8')} is running. Stop here.")
-        sys.exit(3)
-    print("locked")
+    until = time.monotonic() + 60 * a.wait
+    while True:
+        try:
+            with path.open("x", encoding="utf8") as f:
+                f.write(a.skill)
+            print("locked")
+            return
+        except FileExistsError:
+            if time.monotonic() >= until:
+                print("BUSY: another run holds the lock.")
+                sys.exit(3)
+            time.sleep(min(15, max(0.05, until - time.monotonic())))
 
 
 def cmd_unlock(_, a):
@@ -377,6 +383,8 @@ def main():
         q = s.add_parser(name)
         for x in args:
             q.add_argument(x, type=int if x in ("number", "alert") else str)
+        if name == "lock":
+            q.add_argument("--wait", type=float, default=0)
         if name in ("merge", "dismiss"):
             q.add_argument("--real", action="store_true")
         q.set_defaults(fn=fn, needs_config=name in ("prs", "alerts", "own", "merge", "dismiss"))

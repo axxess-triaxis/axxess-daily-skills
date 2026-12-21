@@ -8,7 +8,7 @@ description: Daily scan of live job posts for Forward Deployed Engineer, AI Solu
 `KIT` is the axxess-daily-skills checkout; its path is in `~/.axxess-daily/kit.txt`. Private state is in `~/.axxess-daily/career`. Reports about the owner never go into a public repository.
 
 ## 1. Start
-1. `python KIT/scripts/daily.py lock career-radar`. On exit code 3 another run is active: stop, and log nothing.
+1. `python KIT/scripts/daily.py lock career-radar --wait 9`. Exit code 3 means another daily run is still working: repeat the command, up to 12 times (missed runs all start together when the app opens). If it is still busy, log "skipped, busy" and stop.
 2. Read `~/.axxess-daily/config.json`, `notes.md`, and the latest report in `~/.axxess-daily/reports`.
 
 ## 2. Scan the market

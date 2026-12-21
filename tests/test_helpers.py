@@ -61,14 +61,14 @@ class Locked(unittest.TestCase):
 
 class Lock(unittest.TestCase):
     def test_one_at_a_time(self):
-        daily.cmd_lock(None, NS(skill="a"))
+        daily.cmd_lock(None, NS(skill="a", wait=0))
         with self.assertRaises(SystemExit):
-            daily.cmd_lock(None, NS(skill="b"))
+            daily.cmd_lock(None, NS(skill="b", wait=0.001))
         daily.cmd_unlock(None, NS(skill="b"))
         self.assertTrue((daily.HOME / "run.lock").exists())
         old = time.time() - daily.STALE_LOCK_SECONDS - 5
         os.utime(daily.HOME / "run.lock", (old, old))
-        daily.cmd_lock(None, NS(skill="b"))
+        daily.cmd_lock(None, NS(skill="b", wait=0.001))
         daily.cmd_unlock(None, NS(skill="b"))
         self.assertFalse((daily.HOME / "run.lock").exists())
 

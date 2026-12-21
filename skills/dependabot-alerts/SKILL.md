@@ -9,7 +9,7 @@ description: Work through open Dependabot alerts across the owner's original Git
 **Mode:** `dry-run` if the arguments say so, otherwise `real`. In a dry run, change nothing on GitHub.
 
 ## 1. Start
-1. `python KIT/scripts/daily.py lock dependabot-alerts`. On exit code 3 another run is active: stop, and log nothing.
+1. `python KIT/scripts/daily.py lock dependabot-alerts --wait 9`. Exit code 3 means another daily run is still working: repeat the command, up to 12 times (missed runs all start together when the app opens). If it is still busy, log "skipped, busy" and stop.
 2. Read `~/.axxess-daily/config.json` and `notes.md`. Only the owner edits `approved`, `hold` and the limits.
 3. `python KIT/scripts/daily.py alerts`. It groups alerts by the upgrade that fixes them, worst first. If there are none, go to step 4. "NOT READ" means unknown, never clean.
 

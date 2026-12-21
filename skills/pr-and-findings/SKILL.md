@@ -9,7 +9,7 @@ description: Work through open pull requests, review-bot comments (CodeRabbit, G
 **Mode:** `dry-run` if the arguments say so, otherwise `real`. In a dry run, change nothing on GitHub: no push, comment, close or merge.
 
 ## 1. Start
-1. `python KIT/scripts/daily.py lock pr-and-findings`. On exit code 3 another run is active: stop, and log nothing.
+1. `python KIT/scripts/daily.py lock pr-and-findings --wait 9`. Exit code 3 means another daily run is still working: repeat the command, up to 12 times (missed runs all start together when the app opens). If it is still busy, log "skipped, busy" and stop.
 2. Read `~/.axxess-daily/config.json`. Only the owner edits `approved`, `hold` and the limits: never change them in an unattended run.
 3. `python KIT/scripts/daily.py prs`. If it lists no PRs, findings or issues, go to step 5. "NOT READ" means unknown; never report it as clean.
 

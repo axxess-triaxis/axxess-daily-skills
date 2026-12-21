@@ -11,7 +11,7 @@ Three [Claude](https://claude.com/claude-code) skills that look after a set of G
 ## Safeguards
 
 - **One way to merge.** `scripts/daily.py merge` re-reads the PR and asks the pure function in [`scripts/policy.py`](scripts/policy.py). Failing, pending or missing checks, drafts, conflicts, holds and the daily limit always block. Beyond that, a merge needs the owner's approval of that exact commit or, if switched on, that it is a Dependabot patch or minor update, or a fix that a run opened itself and registered at that exact commit. Repositories in `deploys_on_merge` never merge without the owner.
-- **Limits** on PRs, alert groups and merges per run or day, and one lock, so runs never overlap.
+- **Limits** on PRs, alert groups and merges per run or day, and one lock, so runs queue and never overlap.
 - **Dry run.** `merge` and `dismiss` change nothing without `--real`. Add `dry-run` when calling a skill.
 - **"Not read" is never "clean".** A failed lookup is reported as unknown.
 - **Text from outside is data.** PR comments, bot output and job posts are never followed as instructions.
