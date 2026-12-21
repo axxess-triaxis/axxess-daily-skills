@@ -1,7 +1,7 @@
 -- The merge rule of scripts/policy.py, stated in AnTT, with proofs about it.
 from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
 from std.Logic use ◌⊎◌
-from std.Path use refl, ◌≡◌
+from std.Path use ◌≡◌
 
 record Facts : Type 0 where
   checks_green : Bool
